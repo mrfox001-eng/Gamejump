@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>early zah’s Little World (Fixed)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+
+        :root {
+            --primary: #6c5ce7;
+            --secondary: #fab1a0;
+            --text: #ffffff;
+            --ui-bg: rgba(0, 0, 0, 0.4);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #81ecec;
+            font-family: 'Fredoka', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none; /* Critical for mobile game controls */
+        }
+
+        #game-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* --- UI LAYER --- */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .hud {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .score-container {
+            background: var(--ui-bg);
+            padding: 10px 20px;
+            border-radius: 30px;
+            color: var(--text);
+            font-size: 1.5rem;
+            backdrop-filter: blur(5px);
+            border: 2px solid rgba(255,255,255,0.2);
+            pointer-events: auto;
+        }
+
+        #name-tag {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            transform: translate(-50%, -150%);
+            white-space: nowrap;
+            pointer-events: none;
+            display: none;
+        }
+
+        /* SCREENS */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            color: white;
+            pointer-events: auto;
+            transition: opacity 0.5s;
+            z-index: 20; /* Ensure above everything else */
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-size: 3rem;
+            color: var(--secondary);
+            margin-bottom: 10px;
+            text-shadow: 0 4px 0 rgba(0,0,0,0.2);
+        }
+
+        p {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            max-width: 80%;
+            line-height: 1.5;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: 'Fredoka', sans-serif;
+            transition: transform 0.1s;
+            box-shadow: 0 5px 15px rgba(108, 92, 231, 0.4);
+            pointer-events: auto; /* Ensure clicks register */
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        /* CRASH MESSAGE */
+        #crash-pun {
+            font-size: 1.5rem;
+            color: #fab1a0;
+            font-style: italic;
+        }
+
+        /* MOBILE CONTROLS */
+        .mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            height: 150px;
+            pointer-events: none;
+            display: none; /* Enabled via JS */
+            justify-content: space-between;
+            padding: 0 40px;
+            box-sizing: border-box;
+            z-index: 15;
+        }
+
+        .joystick-area {
+            width: 120px;
+            height: 120px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            position: relative;
+            pointer-events: auto;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .joystick-knob {
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.8);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+        }
+
+        .jump-btn {
+            width: 100px;
+            height: 100px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.3);
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            user-select: none;
+        }
+        
+        .jump-btn:active, .jump-btn.active { 
+            background: rgba(255,255,255,0.5); 
+            transform: scale(0.95);
+        }
+
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="game-container"></div>
+    <div id="name-tag">early zah</div>
+
+    <div id="ui-layer">
+        <div class="hud">
+            <div class="score-container">⭐ <span id="score">0</span> / 100</div>
+        </div>
+
+        <div class="mobile-controls" id="mobile-controls">
+            <div class="joystick-area" id="joystick">
+                <div class="joystick-knob" id="knob"></div>
+            </div>
+            <div class="jump-btn" id="jump-btn">JUMP</div>
+        </div>
+    </div>
+
+    <div id="start-screen" class="screen">
+        <h1>early zah’s Little World</h1>
+        <p>A world waiting to be explored.</p>
+        <button id="start-btn">Start Roaming</button>
+    </div>
+
+    <div id="crash-screen" class="screen hidden">
+        <h1 style="color: #ff7675;">Oof!</h1>
+        <p id="crash-pun">...</p>
+        <p style="font-size: 0.9rem; opacity: 0.7;">Respawning in 2s...</p>
+    </div>
+
+    <div id="win-screen" class="screen hidden" style="background: rgba(255,255,255,0.8); color: #2d3436;">
+        <h1 style="color: #6c5ce7;" id="final-title">Journey Complete</h1>
+        <p id="win-msg-1">You didn’t rush. You explored. You kept going.</p>
+        <p id="win-msg-2" style="font-weight: bold; font-size: 1.5rem; color: #6c5ce7;">You win, early zah.</p>
+        <button id="continue-btn" style="margin-top: 20px; opacity: 0;">Keep Roaming</button>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- CONFIG & STATE ---
+        const CONFIG = {
+            speed: 0.15,
+            jumpForce: 0.35, // Increased slightly for better feel
+            gravity: 0.015,
+            colors: {
+                sky: 0x81ecec,
+                ground: 0x55efc4,
+                player: 0xff7675,
+                star: 0xffeb3b,
+                winSky: 0xffcccc
+            }
+        };
+
+        const STATE = {
+            score: 0,
+            isPlaying: false,
+            isDead: false,
+            won: false,
+            velocity: new THREE.Vector3(),
+            grounded: false
+        };
+
+        const PUNS = [
+            "early zah discovered gravity the hard way.",
+            "That jump had confidence… not accuracy.",
+            "Respawning like a legend 😅",
+            "World: 1 — early zah: still trying.",
+            "A minor navigational error.",
+            "Physics just said 'No'.",
+            "Oops! The ground was over there.",
+            "Testing the void... yep, it works."
+        ];
+
+        // --- AUDIO ENGINE ---
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            },
+            playTone(freq, type, duration, vol = 0.1) {
+                if(!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            },
+            jump() { this.playTone(400, 'sine', 0.2, 0.1); },
+            collect() { 
+                this.playTone(800, 'sine', 0.1, 0.05); 
+                setTimeout(() => this.playTone(1200, 'sine', 0.2, 0.05), 50);
+            },
+            crash() { 
+                this.playTone(150, 'sawtooth', 0.5, 0.1);
+                this.playTone(100, 'sine', 0.5, 0.2);
+            },
+            win() {
+                if(!this.ctx) return;
+                [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 'sine', 2.0, 0.05), i * 200);
+                });
+            },
+            startBgm() {
+                if(!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.value = 220;
+                gain.gain.value = 0.02;
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                
+                setInterval(() => {
+                    if(STATE.won) {
+                        osc.frequency.setTargetAtTime(330, this.ctx.currentTime, 1);
+                    } else {
+                        osc.frequency.setTargetAtTime(220 + Math.sin(Date.now()/2000)*20, this.ctx.currentTime, 1);
+                    }
+                }, 100);
+            }
+        };
+
+        // --- THREE.JS SETUP ---
+        const container = document.getElementById('game-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(CONFIG.colors.sky);
+        scene.fog = new THREE.Fog(CONFIG.colors.sky, 10, 50);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 10, 15);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xffffff, 0.6);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 20, 10);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // --- GAME OBJECTS ---
+        const playerGeo = new THREE.BoxGeometry(1, 1, 1);
+        const playerMat = new THREE.MeshLambertMaterial({ color: CONFIG.colors.player });
+        const player = new THREE.Mesh(playerGeo, playerMat);
+        player.position.y = 5;
+        player.castShadow = true;
+        scene.add(player);
+
+        const eyeGeo = new THREE.BoxGeometry(0.15, 0.15, 0.1);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+        const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+        leftEye.position.set(-0.25, 0.1, 0.5);
+        rightEye.position.set(0.25, 0.1, 0.5);
+        player.add(leftEye);
+        player.add(rightEye);
+
+        const platforms = [];
+        const collectibles = [];
+
+        function createPlatform(x, y, z, w, d) {
+            const geo = new THREE.BoxGeometry(w, 2, d);
+            const mat = new THREE.MeshLambertMaterial({ color: CONFIG.colors.ground });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.receiveShadow = true;
+            
+            const grassGeo = new THREE.ConeGeometry(0.2, 0.5, 4);
+            const grassMat = new THREE.MeshBasicMaterial({color: 0x00b894});
+            for(let i=0; i<3; i++){
+                const grass = new THREE.Mesh(grassGeo, grassMat);
+                grass.position.set((Math.random()-0.5)*(w-1), 1.25, (Math.random()-0.5)*(d-1));
+                mesh.add(grass);
+            }
+            scene.add(mesh);
+            platforms.push({ mesh, bounds: new THREE.Box3().setFromObject(mesh) });
+        }
+
+        function createCollectible(x, y, z) {
+            const geo = new THREE.OctahedronGeometry(0.4);
+            const mat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.star });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            scene.add(mesh);
+            collectibles.push({ mesh, active: true, baseY: y });
+        }
+
+        function generateWorld() {
+            createPlatform(0, 0, 0, 10, 10);
+            for(let i=0; i<60; i++) {
+                const x = (Math.random() - 0.5) * 120;
+                const z = (Math.random() - 0.5) * 120;
+                if(Math.abs(x) < 8 && Math.abs(z) < 8) continue;
+                
+                const w = 4 + Math.random() * 8;
+                const d = 4 + Math.random() * 8;
+                const y = Math.random() * 4 - 2;
+                createPlatform(x, y, z, w, d);
+                
+                const starCount = 1 + Math.floor(Math.random() * 3);
+                for(let s=0; s<starCount; s++) {
+                    createCollectible(x + (Math.random()-0.5)*(w-1), y + 2.5, z + (Math.random()-0.5)*(d-1));
+                }
+            }
+        }
+        generateWorld();
+
+        // --- INPUTS ---
+        const keys = { w: false, a: false, s: false, d: false, space: false };
+        const joystick = { x: 0, y: 0, active: false, startX: 0, startY: 0 };
+
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if(k==='w'||k==='arrowup') keys.w=true;
+            if(k==='a'||k==='arrowleft') keys.a=true;
+            if(k==='s'||k==='arrowdown') keys.s=true;
+            if(k==='d'||k==='arrowright') keys.d=true;
+            if(k===' ') attemptJump();
+        });
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if(k==='w'||k==='arrowup') keys.w=false;
+            if(k==='a'||k==='arrowleft') keys.a=false;
+            if(k==='s'||k==='arrowdown') keys.s=false;
+            if(k==='d'||k==='arrowright') keys.d=false;
+        });
+
+        function attemptJump() {
+            if(STATE.grounded) {
+                STATE.velocity.y = CONFIG.jumpForce;
+                STATE.grounded = false;
+                AudioEngine.jump();
+            }
+        }
+
+        // --- MOBILE INPUTS (FIXED) ---
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 800;
+        if(isMobile) {
+            document.getElementById('mobile-controls').style.display = 'flex';
+            
+            const joyArea = document.getElementById('joystick');
+            const knob = document.getElementById('knob');
+            
+            joyArea.addEventListener('touchstart', (e) => {
+                const touch = e.touches[0];
+                joystick.active = true;
+                joystick.startX = touch.clientX;
+                joystick.startY = touch.clientY;
+            }, {passive: false});
+            
+            joyArea.addEventListener('touchmove', (e) => {
+                if(!joystick.active) return;
+                e.preventDefault(); 
+                const touch = e.touches[0];
+                const dx = touch.clientX - joystick.startX;
+                const dy = touch.clientY - joystick.startY;
+                const dist = Math.min(35, Math.hypot(dx, dy));
+                const angle = Math.atan2(dy, dx);
+                knob.style.transform = `translate(calc(-50% + ${Math.cos(angle)*dist}px), calc(-50% + ${Math.sin(angle)*dist}px))`;
+                joystick.x = (Math.cos(angle)*dist) / 35;
+                joystick.y = (Math.sin(angle)*dist) / 35;
+            }, {passive: false});
+            
+            const endJoy = () => {
+                joystick.active = false;
+                joystick.x = 0; joystick.y = 0;
+                knob.style.transform = `translate(-50%, -50%)`;
+            };
+            joyArea.addEventListener('touchend', endJoy);
+            
+            const jumpBtn = document.getElementById('jump-btn');
+            const doJump = (e) => {
+                e.preventDefault(); // Stop scroll
+                e.stopPropagation();
+                jumpBtn.classList.add('active');
+                attemptJump();
+                setTimeout(() => jumpBtn.classList.remove('active'), 150);
+            };
+
+            jumpBtn.addEventListener('touchstart', doJump, {passive: false});
+            jumpBtn.addEventListener('mousedown', doJump); // Enable testing on PC with mouse
+        }
+
+        // --- PHYSICS ---
+        function updatePhysics() {
+            if(STATE.isDead || !STATE.isPlaying) return;
+
+            let mx = 0, mz = 0;
+            if(keys.w) mz -= 1;
+            if(keys.s) mz += 1;
+            if(keys.a) mx -= 1;
+            if(keys.d) mx += 1;
+            
+            if(joystick.active) { mx = joystick.x; mz = joystick.y; }
+
+            // Normalize
+            if(!joystick.active && (mx!==0 || mz!==0)) {
+                const len = Math.hypot(mx, mz);
+                mx/=len; mz/=len;
+            }
+
+            STATE.velocity.x = mx * CONFIG.speed;
+            STATE.velocity.z = mz * CONFIG.speed;
+            STATE.velocity.y -= CONFIG.gravity;
+
+            player.position.add(STATE.velocity);
+
+            // Rotation
+            if(Math.hypot(STATE.velocity.x, STATE.velocity.z) > 0.01) {
+                player.rotation.y = Math.atan2(-STATE.velocity.z, STATE.velocity.x) + Math.PI/2;
+            }
+
+            // Platform Collision
+            STATE.grounded = false;
+            if(STATE.velocity.y <= 0) {
+                for(const plat of platforms) {
+                    if(player.position.x >= plat.bounds.min.x && player.position.x <= plat.bounds.max.x &&
+                       player.position.z >= plat.bounds.min.z && player.position.z <= plat.bounds.max.z) {
+                        const platTop = plat.mesh.position.y + 1;
+                        if(player.position.y - 0.5 <= platTop + 0.5 && player.position.y - 0.5 >= platTop - 0.5) {
+                            player.position.y = platTop + 0.5;
+                            STATE.velocity.y = 0;
+                            STATE.grounded = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Collectibles
+            for(const star of collectibles) {
+                if(!star.active) continue;
+                if(player.position.distanceTo(star.mesh.position) < 1.2) {
+                    star.active = false;
+                    star.mesh.visible = false;
+                    STATE.score++;
+                    document.getElementById('score').innerText = STATE.score;
+                    AudioEngine.collect();
+                    if(STATE.score >= 100 && !STATE.won) triggerWin();
+                }
+                star.mesh.rotation.y += 0.05;
+            }
+
+            if(player.position.y < -10) triggerCrash();
+        }
+
+        function triggerCrash() {
+            STATE.isDead = true;
+            AudioEngine.crash();
+            document.getElementById('crash-pun').innerText = PUNS[Math.floor(Math.random() * PUNS.length)];
+            document.getElementById('crash-screen').classList.remove('hidden');
+            setTimeout(() => {
+                STATE.isDead = false;
+                STATE.velocity.set(0,0,0);
+                player.position.set(0, 5, 0);
+                document.getElementById('crash-screen').classList.add('hidden');
+            }, 2500);
+        }
+
+        function triggerWin() {
+            STATE.won = true;
+            AudioEngine.win();
+            scene.background = new THREE.Color(CONFIG.colors.winSky);
+            document.getElementById('win-screen').classList.remove('hidden');
+            setTimeout(() => document.getElementById('win-msg-1').style.opacity=1, 500);
+            setTimeout(() => document.getElementById('win-msg-2').style.opacity=1, 2500);
+            setTimeout(() => document.getElementById('continue-btn').style.opacity=1, 4000);
+        }
+
+        function updateCamera() {
+            camera.position.x += (player.position.x - camera.position.x) * 0.1;
+            camera.position.z += (player.position.z + 10 - camera.position.z) * 0.1;
+            camera.position.y += (player.position.y + 10 - camera.position.y) * 0.1;
+            camera.lookAt(player.position);
+
+            const vec = player.position.clone().add(new THREE.Vector3(0,1,0));
+            vec.project(camera);
+            const x = (vec.x * .5 + .5) * window.innerWidth;
+            const y = (-(vec.y * .5) + .5) * window.innerHeight;
+            const tag = document.getElementById('name-tag');
+            tag.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
+            tag.style.display = (STATE.isPlaying && !STATE.isDead) ? 'block' : 'none';
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updatePhysics();
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        // --- BUTTONS ---
+        document.getElementById('start-btn').addEventListener('click', () => {
+            document.getElementById('start-screen').classList.add('hidden');
+            STATE.isPlaying = true;
+            AudioEngine.init();
+            AudioEngine.startBgm();
+            animate();
+        });
+
+        document.getElementById('continue-btn').addEventListener('click', () => {
+            document.getElementById('win-screen').classList.add('hidden');
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>
